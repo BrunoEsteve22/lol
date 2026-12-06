@@ -18,6 +18,7 @@ Cada equipo: **1 pick protegido → 3 bans → 3 picks → 2 bans → 2 picks**,
 - El pick protegido es definitivo: no se puede modificar, reemplazar ni banear.
 - Un campeón baneado no se puede elegir; un campeón elegido no se puede volver a elegir ni banear.
 - Los espectadores (tercera persona en la sala) solo miran.
+- **RESET por votación:** un equipo propone reiniciar y el draft solo se reinicia si el otro acepta. Un "Rechazar" o cualquier pick/ban posterior cancela la propuesta. Si aún no hay rival en la sala, el reinicio es inmediato.
 
 ## Ejecutar en local
 ```bash

@@ -4,6 +4,7 @@ import {
   createInitialDraft,
   getStep,
   MAX_NAME_LENGTH,
+  otherTeam,
   ROOM_ID_LENGTH,
   TEAMS,
   validate,
@@ -11,6 +12,7 @@ import {
   type DraftAction,
   type DraftState,
   type LogEntry,
+  type ResetVoteResult,
   type RoomView,
   type Seat,
   type Team,
@@ -25,6 +27,7 @@ export interface Room {
   /** Number of open connections per seat (a player may have several tabs). */
   connections: Record<Team, number>;
   hover: Record<Team, string | null>;
+  resetVotes: Record<Team, boolean>;
   nextLogId: number;
   lastActivity: number;
 }
@@ -64,6 +67,7 @@ export class RoomStore {
       tokens: { blue: null, red: null, [side]: token },
       connections: { blue: 0, red: 0 },
       hover: { blue: null, red: null },
+      resetVotes: { blue: false, red: false },
       nextLogId: 1,
       lastActivity: this.now(),
     };
@@ -103,14 +107,37 @@ export class RoomStore {
     room.draft = applyDraftAction(room.draft, action);
     room.log.push({ id: room.nextLogId++, team: seat, step: step.index, kind: step.type, championId: action.championId });
     room.hover[seat] = null;
+    room.resetVotes = { blue: false, red: false }; // a proposal is about the draft as it was
     this.touch(room);
     return { ok: true };
+  }
+
+  /**
+   * Records a reset vote. The draft resets only when both teams vote yes
+   * (or when the other side has no player yet, since nobody can object).
+   * A "no" from either team cancels the proposal.
+   */
+  voteReset(room: Room, seat: Seat, vote: boolean): Ack<ResetVoteResult> {
+    if (seat === 'spectator') return { ok: false, reason: 'Los espectadores no pueden votar.' };
+    this.touch(room);
+    if (!vote) {
+      room.resetVotes = { blue: false, red: false };
+      return { ok: true, status: 'cancelled' };
+    }
+    room.resetVotes[seat] = true;
+    const rival = otherTeam(seat);
+    if (room.resetVotes[rival] || room.tokens[rival] === null) {
+      this.reset(room);
+      return { ok: true, status: 'reset' };
+    }
+    return { ok: true, status: 'pending' };
   }
 
   reset(room: Room) {
     room.draft = createInitialDraft();
     room.log = [];
     room.hover = { blue: null, red: null };
+    room.resetVotes = { blue: false, red: false };
     this.touch(room);
   }
 
@@ -144,5 +171,6 @@ export function toView(room: Room): RoomView {
       red: { taken: room.tokens.red !== null, online: room.connections.red > 0 },
     },
     hover: room.hover,
+    resetVotes: room.resetVotes,
   };
 }

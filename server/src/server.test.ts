@@ -81,6 +81,15 @@ describe('rooms', () => {
     expect(view.seats.blue).toEqual({ taken: true, online: true });
   });
 
+  it('two simultaneous joins from the same connection keep the seat', async () => {
+    const a = await client();
+    const created = (await create(a)) as JoinResult;
+    const b = await client();
+    const [first, second] = await Promise.all([join(b, created.roomId), join(b, created.roomId)]);
+    expect(first).toMatchObject({ ok: true, seat: 'red' });
+    expect(second).toMatchObject({ ok: true, seat: 'red', token: (first as JoinResult).token });
+  });
+
   it('third person joins as spectator and cannot act', async () => {
     const { roomId } = await setup();
     const spec = await client();
@@ -176,16 +185,65 @@ describe('draft over the network', () => {
     expect((await cleared).hover.blue).toBeNull();
   });
 
-  it('players can rename their own team and reset the draft', async () => {
+  it('players can rename their own team', async () => {
     const { blue, red } = await setup();
     const renamed = nextState(blue, (v) => v.names.red === 'G2');
     red.emit('team:rename', { name: '  G2  ' });
     expect((await renamed).names).toEqual({ blue: 'T1', red: 'G2' });
+  });
+});
 
+describe('reset by vote', () => {
+  const vote = (c: Client, v: boolean) => new Promise<unknown>((r) => c.emit('room:resetVote', { vote: v }, r));
+
+  it('resets only when both teams vote yes', async () => {
+    const { blue, red } = await setup();
     await act(blue, 'protect', 'Ahri');
-    const reset = nextState(red, (v) => v.draft.step === 0 && v.log.length === 0);
-    expect(await new Promise((r) => blue.emit('room:reset', r))).toEqual({ ok: true });
-    expect((await reset).draft.blue.protectedPick).toBeNull();
+    const proposed = nextState(red, (v) => v.resetVotes.blue);
+    expect(await vote(blue, true)).toEqual({ ok: true, status: 'pending' });
+    const p = await proposed;
+    expect(p.draft.step).toBe(1); // nothing reset yet
+    expect(p.resetVotes).toEqual({ blue: true, red: false });
+
+    const reset = nextState(blue, (v) => v.draft.step === 0);
+    expect(await vote(red, true)).toEqual({ ok: true, status: 'reset' });
+    const v = await reset;
+    expect(v.draft.blue.protectedPick).toBeNull();
+    expect(v.log).toEqual([]);
+    expect(v.resetVotes).toEqual({ blue: false, red: false });
+  });
+
+  it('a no vote rejects the proposal and the draft is kept', async () => {
+    const { blue, red } = await setup();
+    await act(blue, 'protect', 'Ahri');
+    await vote(blue, true);
+    expect(await vote(red, false)).toEqual({ ok: true, status: 'cancelled' });
+    const later = nextState(blue, (v) => v.draft.step === 2);
+    await act(red, 'protect', 'Zed');
+    const v = await later;
+    expect(v.resetVotes).toEqual({ blue: false, red: false });
+    expect(v.draft.blue.protectedPick).toBe('Ahri');
+  });
+
+  it('a proposal expires when the draft moves on', async () => {
+    const { blue, red } = await setup();
+    await vote(red, true); // red proposes while blue is on turn
+    const moved = nextState(red, (v) => v.draft.step === 1);
+    await act(blue, 'protect', 'Ahri');
+    expect((await moved).resetVotes).toEqual({ blue: false, red: false });
+    expect(await vote(blue, true)).toEqual({ ok: true, status: 'pending' }); // red's old vote no longer counts
+  });
+
+  it('spectators cannot vote; a lone player can reset before a rival joins', async () => {
+    const { roomId } = await setup();
+    const spec = await client();
+    await join(spec, roomId);
+    expect(await vote(spec, true)).toEqual({ ok: false, reason: 'Los espectadores no pueden votar.' });
+
+    const solo = await client();
+    await create(solo);
+    await act(solo, 'protect', 'Ahri');
+    expect(await vote(solo, true)).toEqual({ ok: true, status: 'reset' });
   });
 });
 

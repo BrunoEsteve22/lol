@@ -81,6 +81,11 @@ export function createDraftServer({ origins = [], maxIdleMs = 6 * 60 * 60 * 1000
       const reply = safeAck(ack);
       const room = store.get(p?.roomId);
       if (!room) return reply({ ok: false, reason: 'La sala no existe o expiró.' });
+      // A connection that already holds a seat here keeps it (duplicate/racing joins).
+      const held = socket.data.roomId === room.id ? socket.data.seat : 'spectator';
+      if (held !== 'spectator' && room.tokens[held]) {
+        return reply({ ok: true, roomId: room.id, seat: held, token: room.tokens[held] });
+      }
       const { seat, token } = store.join(room, p?.token);
       enter(socket, room, seat);
       reply({ ok: true, roomId: room.id, seat, token });
@@ -132,16 +137,26 @@ export function createDraftServer({ origins = [], maxIdleMs = 6 * 60 * 60 * 1000
       broadcast(room);
     });
 
-    socket.on('room:reset', (ack) => {
+    socket.on('room:resetVote', (p, ack) => {
       const reply = safeAck(ack);
       const room = currentRoom(socket);
       const seat = socket.data.seat;
       if (!room) return reply({ ok: false, reason: 'No estás en una sala.' });
-      if (seat === 'spectator') return reply({ ok: false, reason: 'Los espectadores no pueden reiniciar.' });
-      store.reset(room);
-      reply({ ok: true });
+      const hadProposal = room.resetVotes.blue || room.resetVotes.red;
+      const result = store.voteReset(room, seat, p?.vote === true);
+      reply(result);
+      if (!result.ok || seat === 'spectator') return;
       broadcast(room);
-      io.to(room.id).emit('room:notice', { message: `${room.names[seat]} reinició el draft`, tone: 'info' });
+      const name = room.names[seat];
+      const message =
+        result.status === 'reset'
+          ? 'Draft reiniciado por votación de ambos equipos'
+          : result.status === 'pending'
+            ? `${name} propone reiniciar el draft`
+            : hadProposal
+              ? `${name} canceló/rechazó el reinicio`
+              : null;
+      if (message) io.to(room.id).emit('room:notice', { message, tone: result.status === 'reset' ? 'info' : 'gold' });
     });
 
     socket.on('disconnect', () => leaveCurrent(socket));

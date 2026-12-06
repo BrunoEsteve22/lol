@@ -5,6 +5,7 @@ import { ChampionGrid } from '../components/ChampionGrid';
 import { ConnectionBadge } from '../components/ConnectionBadge';
 import { FilterBar, type Filters } from '../components/FilterBar';
 import { HistoryLog } from '../components/HistoryLog';
+import { ResetVoteBanner } from '../components/ResetVoteBanner';
 import { TeamPanel } from '../components/TeamPanel';
 import { DraftTimeline, TurnBanner } from '../components/TurnBanner';
 import type { Champion } from '../data/ddragon';
@@ -110,6 +111,8 @@ function Board({ version }: { version: string }) {
           <button className="btn" onClick={copyLink}>Copiar</button>
         </div>
       )}
+
+      <ResetVoteBanner />
 
       <main className="board">
         <TeamPanel team="blue" />

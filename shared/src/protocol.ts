@@ -17,7 +17,11 @@ export interface RoomView {
   seats: Record<Team, SeatInfo>;
   /** Champion each team is currently considering (ephemeral preview). */
   hover: Record<Team, string | null>;
+  /** Teams that voted to reset the draft; it resets once both have voted. */
+  resetVotes: Record<Team, boolean>;
 }
+
+export type ResetVoteResult = { status: 'pending' | 'reset' | 'cancelled' };
 
 export type Ack<T extends object = object> = ({ ok: true } & T) | { ok: false; reason: string };
 
@@ -38,7 +42,8 @@ export interface ClientToServerEvents {
   'draft:action': (p: { action: DraftAction }, ack: (r: Ack) => void) => void;
   'draft:hover': (p: { championId: string | null }) => void;
   'team:rename': (p: { name: string }) => void;
-  'room:reset': (ack: (r: Ack) => void) => void;
+  /** vote=true proposes/accepts a reset, vote=false withdraws or rejects it. */
+  'room:resetVote': (p: { vote: boolean }, ack: (r: Ack<ResetVoteResult>) => void) => void;
 }
 
 export interface ServerToClientEvents {

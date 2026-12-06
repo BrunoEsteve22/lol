@@ -34,13 +34,14 @@ img { display: block; }
 
 /* ============ Layout ============ */
 .app {
-  display: grid;
-  grid-template-rows: auto 1fr auto;
+  display: flex;
+  flex-direction: column;
   height: 100vh;
   gap: 10px;
   padding: 10px 14px 12px;
 }
 .board {
+  flex: 1;
   display: grid;
   grid-template-columns: minmax(250px, 300px) 1fr minmax(250px, 300px);
   gap: 12px;
@@ -410,7 +411,6 @@ a { color: inherit; text-decoration: none; }
   background: var(--gold-soft); border: 1px solid var(--gold); border-radius: var(--radius); padding: 8px 12px; font-size: 13px;
 }
 .invite code { background: var(--bg-2); padding: 4px 8px; border-radius: 6px; user-select: all; }
-.app:has(.invite) { grid-template-rows: auto auto 1fr auto; }
 
 .team__side { display: flex; align-items: center; gap: 8px; }
 .you { background: var(--c); color: #fff; padding: 1px 6px; border-radius: 4px; font-size: 9px; letter-spacing: 0.1em; }
@@ -481,3 +481,11 @@ span.team__name { padding: 2px 0; }
 }
 .claim { grid-column: 1 / -1; padding: 7px 10px; font-size: 11px; border-color: var(--c); color: var(--c); }
 .claim:hover { background: var(--c-soft); }
+.vote {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center;
+  border: 1px solid var(--line); background: var(--panel); border-radius: var(--radius); padding: 8px 12px; font-size: 13px;
+  animation: turnIn 0.3s var(--ease);
+}
+.vote--ask { border-color: var(--red); background: var(--red-soft); box-shadow: 0 0 20px -8px var(--red); }
+.vote--waiting { border-color: var(--gold); background: var(--gold-soft); }
+.vote .btn { padding: 7px 12px; font-size: 12px; }

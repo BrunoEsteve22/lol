@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { getStep, validate, type DraftStep, type JoinResult, type RoomView, type Seat, type Team } from '@draft/shared';
+import { getStep, validate, type DraftStep, type JoinResult, type ResetVoteResult, type RoomView, type Seat, type Team } from '@draft/shared';
 import type { Champion } from '../data/ddragon';
 import { joinRoom, request, saveToken, socket } from '../net/socket';
 import { notify } from './toasts';
@@ -21,7 +21,8 @@ interface RoomContextValue {
   randomSelect: (pool: Champion[]) => void;
   rename: (name: string) => void;
   claimSeat: (side: Team) => Promise<void>;
-  reset: () => Promise<void>;
+  /** true = propose/accept a reset, false = cancel/reject it. */
+  voteReset: (vote: boolean) => Promise<void>;
 }
 
 const RoomContext = createContext<RoomContextValue | null>(null);
@@ -125,8 +126,8 @@ export function RoomProvider({ roomId, champions, children }: { roomId: string; 
     notify(`Ahora juegas como ${side === 'blue' ? 'Blue' : 'Red'} Side`, side);
   }, []);
 
-  const reset = useCallback(async () => {
-    const r = await request((ack) => socket.emit('room:reset', ack), 10000);
+  const voteReset = useCallback(async (vote: boolean) => {
+    const r = await request<ResetVoteResult>((ack) => socket.emit('room:resetVote', { vote }, ack), 10000);
     if (!r.ok) notify(r.reason, 'error');
   }, []);
 
@@ -146,7 +147,7 @@ export function RoomProvider({ roomId, champions, children }: { roomId: string; 
     randomSelect,
     rename,
     claimSeat,
-    reset,
+    voteReset,
   };
   return <RoomContext.Provider value={value}>{children}</RoomContext.Provider>;
 }
