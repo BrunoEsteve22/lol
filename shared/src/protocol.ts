@@ -1,0 +1,50 @@
+import type { DraftAction, DraftState, LogEntry, Team } from './types';
+
+/** Socket.IO contract shared by server and client. */
+
+export type Seat = Team | 'spectator';
+
+export interface SeatInfo {
+  taken: boolean;
+  online: boolean;
+}
+
+export interface RoomView {
+  id: string;
+  draft: DraftState;
+  log: LogEntry[];
+  names: Record<Team, string>;
+  seats: Record<Team, SeatInfo>;
+  /** Champion each team is currently considering (ephemeral preview). */
+  hover: Record<Team, string | null>;
+}
+
+export type Ack<T extends object = object> = ({ ok: true } & T) | { ok: false; reason: string };
+
+export interface JoinResult {
+  roomId: string;
+  seat: Seat;
+  /** Secret that lets this browser reclaim its seat after a reload; null for spectators. */
+  token: string | null;
+}
+
+export type NoticeTone = 'info' | 'success' | 'error' | 'blue' | 'red' | 'gold';
+
+export interface ClientToServerEvents {
+  'room:create': (p: { side: Team; teamName: string }, ack: (r: Ack<JoinResult>) => void) => void;
+  'room:join': (p: { roomId: string; token?: string | null }, ack: (r: Ack<JoinResult>) => void) => void;
+  /** Take a seat that is free or whose player is disconnected (e.g. switching devices). */
+  'seat:claim': (p: { side: Team }, ack: (r: Ack<JoinResult>) => void) => void;
+  'draft:action': (p: { action: DraftAction }, ack: (r: Ack) => void) => void;
+  'draft:hover': (p: { championId: string | null }) => void;
+  'team:rename': (p: { name: string }) => void;
+  'room:reset': (ack: (r: Ack) => void) => void;
+}
+
+export interface ServerToClientEvents {
+  'room:state': (view: RoomView) => void;
+  'room:notice': (n: { message: string; tone: NoticeTone }) => void;
+}
+
+export const MAX_NAME_LENGTH = 24;
+export const ROOM_ID_LENGTH = 6;

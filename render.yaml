@@ -1,0 +1,15 @@
+# Render Blueprint: realtime draft server (Socket.IO) on the free plan.
+services:
+  - type: web
+    name: lol-draft-server
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start -w server
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # URL of the Vercel frontend, e.g. https://lol-draft.vercel.app (comma-separated for several)
+      - key: CLIENT_ORIGIN
+        sync: false
